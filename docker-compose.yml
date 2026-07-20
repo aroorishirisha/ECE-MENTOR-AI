@@ -1,0 +1,68 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: ece-mentor-db
+    environment:
+      POSTGRES_USER: ecementor
+      POSTGRES_PASSWORD: secure_password
+      POSTGRES_DB: ece_mentor
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    networks:
+      - ece-network
+
+  # Backend Flask API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ece-mentor-backend
+    environment:
+      DATABASE_URL: postgresql://ecementor:secure_password@postgres:5432/ece_mentor
+      JWT_SECRET: your-secret-key
+      FLASK_ENV: production
+    ports:
+      - "5000:5000"
+    depends_on:
+      - postgres
+    networks:
+      - ece-network
+    volumes:
+      - ./backend:/app
+
+  # Frontend React App
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ece-mentor-frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - ece-network
+    environment:
+      VITE_API_URL: http://backend:5000/api
+
+  # Redis Cache (optional)
+  redis:
+    image: redis:7-alpine
+    container_name: ece-mentor-cache
+    ports:
+      - "6379:6379"
+    networks:
+      - ece-network
+
+networks:
+  ece-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
